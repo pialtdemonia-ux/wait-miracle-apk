@@ -17,9 +17,6 @@ jobs:
         with:
           python-version: "3.11"
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-
       - name: Install system dependencies
         run: |
           sudo apt-get update
@@ -29,19 +26,31 @@ jobs:
             cmake libffi-dev libssl-dev python3-setuptools python3-pip
           python -m pip install --upgrade pip wheel cython==0.29.36 buildozer
 
-      - name: Cache Buildozer & Android NDK
+      - name: Cache Buildozer & Android SDK
         uses: actions/cache@v4
         with:
           path: |
             ~/.buildozer
             .buildozer
-          key: buildozer-wait-miracle-android-v1-${{ hashFiles('buildozer.spec') }}
+          key: buildozer-wait-miracle-v5-${{ hashFiles('buildozer.spec') }}
+
+      - name: Install Android SDK via command line
+        run: |
+          mkdir -p ~/.buildozer/android/platform/android-sdk/cmdline-tools
+          export ANDROID_HOME=$HOME/.buildozer/android/platform/android-sdk
+          export ANDROID_SDK_ROOT=$ANDROID_HOME
+          yes | buildozer android update || true
+          SDKMANAGER=$(find $ANDROID_HOME -name sdkmanager | head -n 1)
+          if [ -n "$SDKMANAGER" ]; then
+            yes | "$SDKMANAGER" --sdk_root="$ANDROID_HOME" \
+              "platform-tools" "platforms;android-33" "build-tools;33.0.2"
+          fi
 
       - name: Build Android debug APK
         id: build_apk
         env:
-          ANDROID_HOME: ${{ env.ANDROID_HOME }}
-          ANDROID_SDK_ROOT: ${{ env.ANDROID_SDK_ROOT }}
+          ANDROID_HOME: ${{ github.workspace }}/.buildozer/android/platform/android-sdk
+          ANDROID_SDK_ROOT: ${{ github.workspace }}/.buildozer/android/platform/android-sdk
         run: |
           set -o pipefail
           export ANDROID_ACCEPT_SDK_LICENSE=1
