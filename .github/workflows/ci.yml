@@ -32,9 +32,9 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y \
             git zip unzip openjdk-17-jdk autoconf libtool pkg-config \
-            zlib1g-dev libncurses5-dev libncursesw5-dev libtinfo5 \
-            cmake libffi-dev libssl-dev lld clang
-          python -m pip install --upgrade pip wheel setuptools cython==0.29.36 buildozer
+            zlib1g-dev libncurses5-dev libncursesw5-dev \
+            cmake libffi-dev libssl-dev python3-setuptools
+          python -m pip install --upgrade pip wheel cython==0.29.36 buildozer
 
       - name: Build Android debug APK
         run: buildozer android debug
