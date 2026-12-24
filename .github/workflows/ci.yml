@@ -30,13 +30,33 @@ jobs:
         uses: actions/cache@v4
         with:
           path: /home/runner/android-sdk
-          key: android-sdk-33-${{ hashFiles('.github/workflows/build.yml') }}
+          key: android-sdk-33-v3-${{ hashFiles('.github/workflows/build.yml') }}
 
       - name: Install Android SDK
         if: steps.cache-sdk.outputs.cache-hit != 'true'
         run: |
+          set -e
           mkdir -p "$ANDROID_HOME/cmdline-tools"
-          curl -fsSL https://dl.google.com/android/repository/commandlinetools-linux-11076707_latest.zip -o /tmp/cmdline-tools.zip
+          rm -rf "$ANDROID_HOME/cmdline-tools/latest" "$ANDROID_HOME/cmdline-tools/cmdline-tools"
+
+          URLS=(
+            "https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip"
+            "https://dl.google.com/android/repository/commandlinetools-linux-13114758_latest.zip"
+          )
+          DOWNLOADED=0
+          for url in "${URLS[@]}"; do
+            echo "Trying $url"
+            if curl -fSL --retry 3 --retry-delay 2 "$url" -o /tmp/cmdline-tools.zip && unzip -tq /tmp/cmdline-tools.zip >/dev/null 2>&1; then
+              DOWNLOADED=1
+              break
+            fi
+          done
+
+          if [ "$DOWNLOADED" -ne 1 ]; then
+            echo "Failed to download a valid commandlinetools zip"
+            exit 1
+          fi
+
           unzip -q /tmp/cmdline-tools.zip -d "$ANDROID_HOME/cmdline-tools"
           mv "$ANDROID_HOME/cmdline-tools/cmdline-tools" "$ANDROID_HOME/cmdline-tools/latest"
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$ANDROID_HOME" --licenses >/dev/null
@@ -53,7 +73,7 @@ jobs:
           path: |
             ~/.buildozer
             .buildozer
-          key: buildozer-p4a-v21-${{ hashFiles('buildozer.spec', '.github/workflows/build.yml') }}
+          key: buildozer-p4a-v23-${{ hashFiles('buildozer.spec', '.github/workflows/build.yml') }}
 
       - name: Build APK
         run: |
