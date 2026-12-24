@@ -32,7 +32,20 @@ jobs:
           path: |
             ~/.buildozer
             .buildozer
-          key: buildozer-wait-miracle-clean-v2-${{ hashFiles('buildozer.spec') }}
+          key: buildozer-wait-miracle-clean-v3-${{ hashFiles('buildozer.spec') }}
+
+      - name: Install Android Build Tools
+        run: |
+          mkdir -p ~/.buildozer/android/platform/android-sdk
+          export ANDROID_HOME=$HOME/.buildozer/android/platform/android-sdk
+          cmdline_tools=$(find $ANDROID_HOME -name "cmdline-tools" 2>/dev/null || true)
+          if [ -z "$cmdline_tools" ]; then
+            yes | buildozer android update || true
+          fi
+          SDKMANAGER=$(find $ANDROID_HOME -name sdkmanager 2>/dev/null | head -n 1)
+          if [ -n "$SDKMANAGER" ]; then
+            yes | "$SDKMANAGER" "platform-tools" "platforms;android-33" "build-tools;33.0.2"
+          fi
 
       - name: Build Android debug APK
         id: build_apk
