@@ -24,6 +24,8 @@ android.allow_backup = True
 android.private_storage = True
 android.accept_sdk_license = True
 
+p4a.hook = p4a_hooks/patch_libffi.py
+
 [buildozer]
 
 log_level = 2
