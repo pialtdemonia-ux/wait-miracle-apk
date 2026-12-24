@@ -17,38 +17,39 @@ jobs:
         with:
           python-version: "3.11"
 
+      - name: Install system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            git zip unzip openjdk-17-jdk autoconf automake autotools-dev libtool pkg-config \
+            zlib1g-dev libncurses5-dev libncursesw5-dev libtinfo5 \
+            cmake libffi-dev libssl-dev python3-setuptools python3-pip
+          python -m pip install --upgrade pip wheel cython==0.29.36 buildozer
+
       - name: Cache Buildozer & Android SDK/NDK
         uses: actions/cache@v4
         with:
           path: |
             ~/.buildozer
             .buildozer
-          key: buildozer-wait-miracle-v3-${{ hashFiles('buildozer.spec') }}
-          restore-keys: |
-            buildozer-wait-miracle-v3-
-
-      - name: Install system dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y \
-            git zip unzip openjdk-17-jdk autoconf automake autotools-dev libtool pkg-config \
-            zlib1g-dev libncurses5-dev libncursesw5-dev \
-            cmake libffi-dev libssl-dev python3-setuptools
-          python -m pip install --upgrade pip wheel cython==0.29.36 buildozer
-
-      - name: Install Android build-tools (AIDL)
-        run: |
-          yes | buildozer android update || true
-          SDKMANAGER=$(find "$HOME/.buildozer/android/platform/android-sdk" -name sdkmanager 2>/dev/null | head -n 1)
-          if [ -n "$SDKMANAGER" ]; then
-            yes | "$SDKMANAGER" --sdk_root="$HOME/.buildozer/android/platform/android-sdk" \
-              "platform-tools" "platforms;android-33" "build-tools;33.0.2"
-          fi
+          key: buildozer-wait-miracle-clean-v1-${{ hashFiles('buildozer.spec') }}
 
       - name: Build Android debug APK
-        run: buildozer android debug
+        id: build_apk
+        run: |
+          set -o pipefail
+          export ANDROID_ACCEPT_SDK_LICENSE=1
+          buildozer android debug 2>&1 | tee buildozer.log
+
+      - name: Upload build log on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: buildozer-failure-log
+          path: buildozer.log
 
       - name: Upload APK artifact
+        if: success()
         uses: actions/upload-artifact@v4
         with:
           name: wait-miracle-debug-apk
