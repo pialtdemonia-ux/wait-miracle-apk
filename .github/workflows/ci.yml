@@ -2,57 +2,24 @@ name: Build APK
 
 on:
   workflow_dispatch:
-  push:
-    branches: [ main ]
 
 jobs:
   build:
     runs-on: ubuntu-latest
-
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Set up Python
-        uses: actions/setup-python@v5
+      - name: Build with Buildozer
+        uses: ArtemSBulgakov/buildozer-action@v1
+        id: buildozer
         with:
-          python-version: '3.11'
+          workdir: .
+          buildozer_version: stable
+          command: buildozer android debug
 
-      - name: Cache Buildozer
-        uses: actions/cache@v4
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
         with:
-          path: ~/.buildozer
-          key: buildozer-android-v1112-${{ hashFiles('buildozer.spec') }}
-          restore-keys: |
-            buildozer-android-v1112-
-
-      - name: Install system dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y \
-            git zip unzip openjdk-17-jdk python3-pip autoconf libtool pkg-config \
-            zlib1g-dev libncurses5-dev libncursesw5-dev cmake libffi-dev libssl-dev
-
-      - name: Install Buildozer and Cython
-        run: |
-          pip install --upgrade pip
-          pip install --user --upgrade buildozer cython==0.29.36 virtualenv
-
-      - name: Pre-install Android SDK 33 and build-tools 33.0.2 in Buildozer SDK dir
-        run: |
-          SDK_DIR="$HOME/.buildozer/android/platform/android-sdk"
-          mkdir -p "$SDK_DIR/cmdline-tools"
-          if [ ! -x "$SDK_DIR/cmdline-tools/latest/bin/sdkmanager" ]; then
-            curl -fsSL https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip -o /tmp/cmdtools.zip
-            unzip -q /tmp/cmdtools.zip -d /tmp/cmdtools
-            mv /tmp/cmdtools/cmdline-tools "$SDK_DIR/cmdline-tools/latest"
-          fi
-          yes | "$SDK_DIR/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$SDK_DIR" \
-            "platforms;android-33" \
-            "platform-tools" \
-            "build-tools;33.0.2"
-
-      - name: Build Android APK
-        run: |
-          export PATH="$HOME/.local/bin:$PATH"
-          buildozer android debug
+          name: android-apk
+          path: ${{ steps.buildozer.outputs.filename }}
