@@ -9,10 +9,6 @@ jobs:
   build:
     runs-on: ubuntu-latest
 
-    env:
-      ANDROID_HOME: /opt/android-sdk
-      ANDROID_SDK_ROOT: /opt/android-sdk
-
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -22,15 +18,13 @@ jobs:
         with:
           python-version: '3.11'
 
-      - name: Cache Buildozer and Android SDK
+      - name: Cache Buildozer
         uses: actions/cache@v4
         with:
-          path: |
-            ~/.buildozer
-            /opt/android-sdk
-          key: buildozer-android-v1111-${{ hashFiles('buildozer.spec') }}
+          path: ~/.buildozer
+          key: buildozer-android-v1112-${{ hashFiles('buildozer.spec') }}
           restore-keys: |
-            buildozer-android-v1111-
+            buildozer-android-v1112-
 
       - name: Install system dependencies
         run: |
@@ -44,14 +38,21 @@ jobs:
           pip install --upgrade pip
           pip install --user --upgrade buildozer cython==0.29.36 virtualenv
 
-      - name: Ensure Android SDK 33 and build-tools 33.0.2
+      - name: Pre-install Android SDK 33 and build-tools 33.0.2 in Buildozer SDK dir
         run: |
-          mkdir -p /opt/android-sdk
-          if command -v sdkmanager >/dev/null 2>&1; then
-            yes | sdkmanager --sdk_root=/opt/android-sdk "platforms;android-33" "build-tools;33.0.2" || true
+          SDK_DIR="$HOME/.buildozer/android/platform/android-sdk"
+          mkdir -p "$SDK_DIR/cmdline-tools"
+          if [ ! -x "$SDK_DIR/cmdline-tools/latest/bin/sdkmanager" ]; then
+            curl -fsSL https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip -o /tmp/cmdtools.zip
+            unzip -q /tmp/cmdtools.zip -d /tmp/cmdtools
+            mv /tmp/cmdtools/cmdline-tools "$SDK_DIR/cmdline-tools/latest"
           fi
+          yes | "$SDK_DIR/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$SDK_DIR" \
+            "platforms;android-33" \
+            "platform-tools" \
+            "build-tools;33.0.2"
 
       - name: Build Android APK
         run: |
-          export PATH="$HOME/.local/bin:/opt/android-sdk/build-tools/33.0.2:/opt/android-sdk/platform-tools:$PATH"
+          export PATH="$HOME/.local/bin:$PATH"
           buildozer android debug
