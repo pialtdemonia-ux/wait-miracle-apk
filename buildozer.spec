@@ -15,6 +15,7 @@ android.sdk = 33
 android.build_tools_version = 33.0.2
 android.accept_sdk_license = True
 android.archs = arm64-v8a
+android.sdk_path = /home/runner/.buildozer/android/platform/android-sdk
 
 [buildozer]
 log_level = 2
