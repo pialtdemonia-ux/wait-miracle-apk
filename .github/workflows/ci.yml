@@ -32,25 +32,10 @@ jobs:
           path: |
             ~/.buildozer
             .buildozer
-          key: buildozer-wait-miracle-v5-${{ hashFiles('buildozer.spec') }}
-
-      - name: Install Android SDK via command line
-        run: |
-          mkdir -p ~/.buildozer/android/platform/android-sdk/cmdline-tools
-          export ANDROID_HOME=$HOME/.buildozer/android/platform/android-sdk
-          export ANDROID_SDK_ROOT=$ANDROID_HOME
-          yes | buildozer android update || true
-          SDKMANAGER=$(find $ANDROID_HOME -name sdkmanager | head -n 1)
-          if [ -n "$SDKMANAGER" ]; then
-            yes | "$SDKMANAGER" --sdk_root="$ANDROID_HOME" \
-              "platform-tools" "platforms;android-33" "build-tools;33.0.2"
-          fi
+          key: buildozer-wait-miracle-v6-${{ hashFiles('buildozer.spec') }}
 
       - name: Build Android debug APK
         id: build_apk
-        env:
-          ANDROID_HOME: ${{ github.workspace }}/.buildozer/android/platform/android-sdk
-          ANDROID_SDK_ROOT: ${{ github.workspace }}/.buildozer/android/platform/android-sdk
         run: |
           set -o pipefail
           export ANDROID_ACCEPT_SDK_LICENSE=1
