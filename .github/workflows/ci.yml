@@ -11,6 +11,8 @@ jobs:
     env:
       ANDROID_HOME: /home/runner/android-sdk
       ANDROID_SDK_ROOT: /home/runner/android-sdk
+      ANDROID_NDK_HOME: /home/runner/android-sdk/ndk/25.2.9519653
+
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -22,15 +24,16 @@ jobs:
 
       - name: Install system dependencies
         run: |
+          set -e
           sudo apt-get update
-          sudo apt-get install -y git zip unzip openjdk-17-jdk autoconf automake libtool pkg-config zlib1g-dev libncurses5-dev libncursesw5-dev cmake libffi-dev libssl-dev patch curl
+          sudo apt-get install -y git zip unzip openjdk-17-jdk autoconf automake libtool pkg-config zlib1g-dev libncurses5-dev libncursesw5-dev cmake libffi-dev libssl-dev patch curl libtinfo6
 
       - name: Cache Android SDK
         id: cache-sdk
         uses: actions/cache@v4
         with:
           path: /home/runner/android-sdk
-          key: android-sdk-33-v3-${{ hashFiles('.github/workflows/build.yml') }}
+          key: android-sdk-33-v25-${{ hashFiles('.github/workflows/build.yml', 'buildozer.spec') }}
 
       - name: Install Android SDK
         if: steps.cache-sdk.outputs.cache-hit != 'true'
@@ -38,34 +41,22 @@ jobs:
           set -e
           mkdir -p "$ANDROID_HOME/cmdline-tools"
           rm -rf "$ANDROID_HOME/cmdline-tools/latest" "$ANDROID_HOME/cmdline-tools/cmdline-tools"
-
-          URLS=(
-            "https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip"
-            "https://dl.google.com/android/repository/commandlinetools-linux-13114758_latest.zip"
-          )
-          DOWNLOADED=0
-          for url in "${URLS[@]}"; do
-            echo "Trying $url"
-            if curl -fSL --retry 3 --retry-delay 2 "$url" -o /tmp/cmdline-tools.zip && unzip -tq /tmp/cmdline-tools.zip >/dev/null 2>&1; then
-              DOWNLOADED=1
-              break
-            fi
-          done
-
-          if [ "$DOWNLOADED" -ne 1 ]; then
-            echo "Failed to download a valid commandlinetools zip"
-            exit 1
-          fi
-
+          curl -fSL --retry 3 --retry-delay 2 "https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip" -o /tmp/cmdline-tools.zip
+          unzip -tq /tmp/cmdline-tools.zip >/dev/null
           unzip -q /tmp/cmdline-tools.zip -d "$ANDROID_HOME/cmdline-tools"
           mv "$ANDROID_HOME/cmdline-tools/cmdline-tools" "$ANDROID_HOME/cmdline-tools/latest"
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$ANDROID_HOME" --licenses >/dev/null
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$ANDROID_HOME" "platform-tools" "platforms;android-33" "build-tools;33.0.2"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$ANDROID_HOME" "platform-tools" "platforms;android-33" "build-tools;33.0.2" "ndk;25.2.9519653"
+
+      - name: Verify SDK tools
+        run: |
+          ls -la "$ANDROID_HOME/build-tools/33.0.2"
+          which aidl || find "$ANDROID_HOME" -name aidl -type f
 
       - name: Install Buildozer and Cython
         run: |
           python -m pip install --upgrade pip
-          pip install --no-cache-dir buildozer==1.6.0 cython==0.29.37
+          pip install --no-cache-dir buildozer==1.6.0 cython==0.29.37 setuptools
 
       - name: Cache Buildozer
         uses: actions/cache@v4
@@ -73,12 +64,11 @@ jobs:
           path: |
             ~/.buildozer
             .buildozer
-          key: buildozer-p4a-v23-${{ hashFiles('buildozer.spec', '.github/workflows/build.yml') }}
+          key: buildozer-p4a-v25-${{ hashFiles('buildozer.spec', '.github/workflows/build.yml') }}
 
       - name: Build APK
         run: |
           export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/build-tools/33.0.2:$PATH"
-          ls -la "$ANDROID_HOME/build-tools/33.0.2"
           buildozer -v android debug
 
       - name: Upload APK
