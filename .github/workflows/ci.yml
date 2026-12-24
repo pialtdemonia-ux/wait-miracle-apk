@@ -28,11 +28,11 @@ jobs:
           python -m pip install --upgrade pip wheel cython==0.29.36
           python -m pip install --upgrade buildozer
 
-      - name: Cache Buildozer v18
+      - name: Cache Buildozer v19
         uses: actions/cache@v4
         with:
           path: ~/.buildozer
-          key: buildozer-wait-miracle-clean-v18-${{ hashFiles('buildozer.spec') }}
+          key: buildozer-wait-miracle-clean-v19-${{ hashFiles('buildozer.spec') }}
 
       - name: Seed local vendor packages
         run: |
@@ -47,18 +47,28 @@ jobs:
           ANDROID_SDK_ROOT: /home/runner/.buildozer/android/platform/android-sdk
           NDK_DIR: /home/runner/.buildozer/android/platform/android-ndk-r25b
         run: |
-          mkdir -p "$ANDROID_SDK_ROOT/cmdline-tools"
-          if [ ! -x "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" ]; then
+          SDK_ROOT="$ANDROID_SDK_ROOT"
+          mkdir -p "$SDK_ROOT/cmdline-tools" "$SDK_ROOT/tools/bin"
+          
+          if [ ! -x "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" ]; then
             curl -fsSL --retry 5 --retry-delay 5 \
               "https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip" \
               -o /tmp/cmdtools.zip
-            unzip -qo /tmp/cmdtools.zip -d "$ANDROID_SDK_ROOT/cmdline-tools"
-            rm -rf "$ANDROID_SDK_ROOT/cmdline-tools/latest"
-            mv "$ANDROID_SDK_ROOT/cmdline-tools/cmdline-tools" "$ANDROID_SDK_ROOT/cmdline-tools/latest"
+            unzip -qo /tmp/cmdtools.zip -d "$SDK_ROOT/cmdline-tools"
+            rm -rf "$SDK_ROOT/cmdline-tools/latest"
+            mv "$SDK_ROOT/cmdline-tools/cmdline-tools" "$SDK_ROOT/cmdline-tools/latest"
             rm -f /tmp/cmdtools.zip
           fi
-          yes | "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$ANDROID_SDK_ROOT" --licenses >/dev/null || true
-          yes | "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$ANDROID_SDK_ROOT" \
+
+          cat <<'EOF' > "$SDK_ROOT/tools/bin/sdkmanager"
+          #!/usr/bin/env bash
+          SDK_ROOT="/home/runner/.buildozer/android/platform/android-sdk"
+          exec "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$SDK_ROOT" "$@"
+          EOF
+          chmod +x "$SDK_ROOT/tools/bin/sdkmanager"
+
+          yes | "$SDK_ROOT/tools/bin/sdkmanager" --licenses >/dev/null || true
+          yes | "$SDK_ROOT/tools/bin/sdkmanager" \
             "platform-tools" "platforms;android-33" "build-tools;33.0.2"
 
           if [ ! -d "$NDK_DIR" ]; then
