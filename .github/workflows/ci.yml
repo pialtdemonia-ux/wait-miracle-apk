@@ -26,14 +26,19 @@ jobs:
         run: |
           set -e
           sudo apt-get update
-          sudo apt-get install -y git zip unzip openjdk-17-jdk autoconf automake libtool pkg-config zlib1g-dev libncurses5-dev libncursesw5-dev cmake libffi-dev libssl-dev patch curl libtinfo6
+          sudo apt-get install -y \
+            git zip unzip openjdk-17-jdk autoconf automake libtool pkg-config \
+            zlib1g-dev libncurses5-dev libncursesw5-dev cmake libffi-dev libssl-dev \
+            patch curl libtinfo6 \
+            libsdl2-dev libsdl2-image-dev libsdl2-mixer-dev libsdl2-ttf-dev \
+            libfreetype6-dev libportmidi-dev libswscale-dev libavformat-dev libavcodec-dev
 
       - name: Cache Android SDK
         id: cache-sdk
         uses: actions/cache@v4
         with:
           path: /home/runner/android-sdk
-          key: android-sdk-33-v26-${{ hashFiles('.github/workflows/build.yml', 'buildozer.spec') }}
+          key: android-sdk-33-v27-${{ hashFiles('.github/workflows/build.yml', 'buildozer.spec') }}
 
       - name: Install Android SDK
         if: steps.cache-sdk.outputs.cache-hit != 'true'
@@ -68,7 +73,7 @@ jobs:
           path: |
             ~/.buildozer
             .buildozer
-          key: buildozer-p4a-v26-${{ hashFiles('buildozer.spec', '.github/workflows/build.yml') }}
+          key: buildozer-p4a-v27-${{ hashFiles('buildozer.spec', '.github/workflows/build.yml') }}
 
       - name: Build APK
         run: |
