@@ -36,7 +36,7 @@ jobs:
             cmake libffi-dev libssl-dev python3-setuptools
           python -m pip install --upgrade pip wheel cython==0.29.36 buildozer
 
-      - name: Install Android build-tools & platform
+      - name: Install Android build-tools (AIDL)
         run: |
           yes | buildozer android update || true
           SDKMANAGER=$(find "$HOME/.buildozer/android/platform/android-sdk" -name sdkmanager 2>/dev/null | head -n 1)
