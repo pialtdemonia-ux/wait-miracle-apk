@@ -22,7 +22,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y \
             git zip unzip openjdk-17-jdk autoconf automake autotools-dev libtool pkg-config \
-            zlib1g-dev libncurses5-dev libncursesw5-dev libtinfo5 \
+            zlib1g-dev libncurses5-dev libncursesw5-dev \
             cmake libffi-dev libssl-dev python3-setuptools python3-pip
           python -m pip install --upgrade pip wheel cython==0.29.36 buildozer
 
@@ -32,7 +32,7 @@ jobs:
           path: |
             ~/.buildozer
             .buildozer
-          key: buildozer-wait-miracle-clean-v1-${{ hashFiles('buildozer.spec') }}
+          key: buildozer-wait-miracle-clean-v2-${{ hashFiles('buildozer.spec') }}
 
       - name: Build Android debug APK
         id: build_apk
