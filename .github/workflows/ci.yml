@@ -27,13 +27,21 @@ jobs:
           pip install --upgrade pip
           pip install buildozer==1.6.0 cython==0.29.37
 
+      - name: Accept Android SDK licenses
+        run: |
+          mkdir -p ~/.android
+          touch ~/.android/repositories.cfg
+          yes | ~/.buildozer/android/platform/android-sdk/cmdline-tools/latest/bin/sdkmanager --licenses || true
+
       - name: Cache Buildozer
         uses: actions/cache@v4
         with:
           path: |
             ~/.buildozer
             .buildozer
-          key: buildozer-libffi-patch-v7-${{ hashFiles('buildozer.spec', 'p4a_hooks/patch_libffi.py') }}
+          key: buildozer-aidl-fix-v8-${{ hashFiles('buildozer.spec', 'p4a_hooks/patch_libffi.py') }}
 
       - name: Build APK
+        env:
+          PATH: /home/runner/.buildozer/android/platform/android-sdk/platform-tools:/home/runner/.buildozer/android/platform/android-sdk/build-tools/33.0.2:${PATH}
         run: buildozer android debug
