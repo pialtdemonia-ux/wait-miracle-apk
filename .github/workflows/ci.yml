@@ -38,7 +38,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: /home/runner/android-sdk
-          key: android-sdk-33-v27-${{ hashFiles('.github/workflows/build.yml', 'buildozer.spec') }}
+          key: android-sdk-33-v28-${{ hashFiles('.github/workflows/build.yml', 'buildozer.spec') }}
 
       - name: Install Android SDK
         if: steps.cache-sdk.outputs.cache-hit != 'true'
@@ -73,7 +73,21 @@ jobs:
           path: |
             ~/.buildozer
             .buildozer
-          key: buildozer-p4a-v27-${{ hashFiles('buildozer.spec', '.github/workflows/build.yml') }}
+          key: buildozer-p4a-v28-${{ hashFiles('buildozer.spec', '.github/workflows/build.yml') }}
+
+      - name: Enable verbose loglevel in buildozer.spec
+        run: |
+          python3 -c '
+          from pathlib import Path
+          p = Path("buildozer.spec")
+          text = p.read_text(encoding="utf-8")
+          if "loglevel" in text:
+              import re
+              text = re.sub(r"(?m)^#?\s*loglevel\s*=.*$", "loglevel = 2", text)
+          else:
+              text += "\nloglevel = 2\n"
+          p.write_text(text, encoding="utf-8")
+          '
 
       - name: Build APK
         run: |
