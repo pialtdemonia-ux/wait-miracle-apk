@@ -7,7 +7,7 @@ on:
 
 jobs:
   build:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -22,36 +22,30 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y \
             git zip unzip curl openjdk-17-jdk autoconf automake autotools-dev libtool pkg-config \
-            zlib1g-dev libncurses5-dev libncursesw5-dev \
-            cmake libffi-dev libssl-dev python3-setuptools python3-pip
+            zlib1g-dev libncurses5-dev libncursesw5-dev libtinfo6 \
+            cmake libffi-dev libssl-dev python3-setuptools python3-pip lld
           python -m pip install --upgrade pip wheel cython==0.29.36
-          python -m pip install --upgrade git+https://github.com/kivy/buildozer.git
+          python -m pip install --upgrade buildozer
 
-      - name: Cache Buildozer v14
+      - name: Cache Buildozer v15
         uses: actions/cache@v4
         with:
           path: ~/.buildozer
-          key: buildozer-wait-miracle-fix-v14-${{ hashFiles('buildozer.spec') }}
+          key: buildozer-wait-miracle-clean-v15-${{ hashFiles('buildozer.spec') }}
 
-      - name: Set up Android SDK command-line tools
+      - name: Prepare Android SDK
+        env:
+          ANDROID_SDK_ROOT: /home/runner/.buildozer/android/platform/android-sdk
         run: |
-          SDK_ROOT="$HOME/.buildozer/android/platform/android-sdk"
-          rm -rf "$SDK_ROOT/tools"
-          mkdir -p "$SDK_ROOT/cmdline-tools" "$SDK_ROOT/tools/bin"
-          if [ ! -x "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" ]; then
+          mkdir -p "$ANDROID_SDK_ROOT/cmdline-tools"
+          if [ ! -x "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" ]; then
             curl -fsSL "https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip" -o /tmp/cmdtools.zip
-            unzip -qo /tmp/cmdtools.zip -d "$SDK_ROOT/cmdline-tools"
-            rm -rf "$SDK_ROOT/cmdline-tools/latest"
-            mv "$SDK_ROOT/cmdline-tools/cmdline-tools" "$SDK_ROOT/cmdline-tools/latest"
+            unzip -qo /tmp/cmdtools.zip -d "$ANDROID_SDK_ROOT/cmdline-tools"
+            rm -rf "$ANDROID_SDK_ROOT/cmdline-tools/latest"
+            mv "$ANDROID_SDK_ROOT/cmdline-tools/cmdline-tools" "$ANDROID_SDK_ROOT/cmdline-tools/latest"
           fi
-          cat <<'EOF' > "$SDK_ROOT/tools/bin/sdkmanager"
-          #!/usr/bin/env bash
-          SDK_ROOT="$HOME/.buildozer/android/platform/android-sdk"
-          exec "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$SDK_ROOT" "$@"
-          EOF
-          chmod +x "$SDK_ROOT/tools/bin/sdkmanager"
-          yes | "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$SDK_ROOT" --licenses >/dev/null || true
-          yes | "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$SDK_ROOT" \
+          yes | "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$ANDROID_SDK_ROOT" --licenses >/dev/null || true
+          yes | "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$ANDROID_SDK_ROOT" \
             "platform-tools" "platforms;android-33" "build-tools;33.0.2"
 
       - name: Build Android debug APK
@@ -59,16 +53,13 @@ jobs:
           ANDROID_HOME: /home/runner/.buildozer/android/platform/android-sdk
           ANDROID_SDK_ROOT: /home/runner/.buildozer/android/platform/android-sdk
           ANDROID_ACCEPT_SDK_LICENSE: "1"
-          LIBFFI_AUTOGEN_OVERRIDE: "1"
         run: |
           set +e
           buildozer android debug 2>&1 | tee buildozer.log
           CODE=${PIPESTATUS[0]}
           if [ "$CODE" -ne 0 ]; then
-            echo "=== FIRST COMMAND FAILED CONTEXT ==="
-            grep -n -C 15 "Command failed:" buildozer.log | head -n 60 || true
-            echo "=== LAST 40 LINES ==="
-            tail -n 40 buildozer.log
+            echo "=== REAL ERROR ==="
+            grep -n -C 12 -E "error:|ERROR:|fatal error|No such file|ClassNotFoundException|FAILED|Exception in thread" buildozer.log | tail -n 80 || true
           fi
           exit $CODE
 
