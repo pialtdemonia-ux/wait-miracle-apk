@@ -17,11 +17,17 @@ jobs:
         with:
           python-version: "3.10"
 
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
       - name: Install system dependencies
         run: |
           sudo apt-get update
           sudo apt-get install -y \
-            git zip unzip curl openjdk-17-jdk \
+            git zip unzip curl \
             automake autotools-dev libtool pkg-config m4 perl \
             zlib1g-dev libncurses5-dev libncursesw5-dev libtinfo5 \
             cmake libffi-dev libssl-dev python3-setuptools python3-pip lld
@@ -39,11 +45,11 @@ jobs:
           echo "/usr/local/bin" >> $GITHUB_PATH
           /usr/local/bin/autoconf --version | head -n 1
 
-      - name: Cache Buildozer v22 (legacy stack)
+      - name: Cache Buildozer v23 (legacy stack)
         uses: actions/cache@v4
         with:
           path: ~/.buildozer
-          key: buildozer-wait-miracle-u22-ac269-v22-${{ hashFiles('buildozer.spec') }}
+          key: buildozer-wait-miracle-u22-ac269-j17-v23-${{ hashFiles('buildozer.spec') }}
 
       - name: Seed local vendor packages
         run: |
@@ -58,6 +64,7 @@ jobs:
           ANDROID_SDK_ROOT: /home/runner/.buildozer/android/platform/android-sdk
           NDK_DIR: /home/runner/.buildozer/android/platform/android-ndk-r25b
         run: |
+          java -version
           SDK_ROOT="$ANDROID_SDK_ROOT"
           mkdir -p "$SDK_ROOT/cmdline-tools" "$SDK_ROOT/tools/bin"
 
