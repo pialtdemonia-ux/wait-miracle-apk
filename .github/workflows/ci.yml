@@ -27,23 +27,29 @@ jobs:
           python -m pip install --upgrade pip wheel cython==0.29.36
           python -m pip install --upgrade git+https://github.com/kivy/buildozer.git
 
-      - name: Cache Buildozer v12
+      - name: Cache Buildozer v13
         uses: actions/cache@v4
         with:
           path: ~/.buildozer
-          key: buildozer-wait-miracle-fix-v12-${{ hashFiles('buildozer.spec') }}
+          key: buildozer-wait-miracle-fix-v13-${{ hashFiles('buildozer.spec') }}
 
       - name: Set up Android SDK command-line tools
         run: |
           SDK_ROOT="$HOME/.buildozer/android/platform/android-sdk"
           rm -rf "$SDK_ROOT/tools"
-          mkdir -p "$SDK_ROOT/cmdline-tools"
+          mkdir -p "$SDK_ROOT/cmdline-tools" "$SDK_ROOT/tools/bin"
           if [ ! -x "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" ]; then
             curl -fsSL "https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip" -o /tmp/cmdtools.zip
             unzip -qo /tmp/cmdtools.zip -d "$SDK_ROOT/cmdline-tools"
             rm -rf "$SDK_ROOT/cmdline-tools/latest"
             mv "$SDK_ROOT/cmdline-tools/cmdline-tools" "$SDK_ROOT/cmdline-tools/latest"
           fi
+          cat <<'EOF' > "$SDK_ROOT/tools/bin/sdkmanager"
+          #!/usr/bin/env bash
+          SDK_ROOT="$HOME/.buildozer/android/platform/android-sdk"
+          exec "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$SDK_ROOT" "$@"
+          EOF
+          chmod +x "$SDK_ROOT/tools/bin/sdkmanager"
           yes | "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$SDK_ROOT" --licenses >/dev/null || true
           yes | "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$SDK_ROOT" \
             "platform-tools" "platforms;android-33" "build-tools;33.0.2"
@@ -60,8 +66,6 @@ jobs:
           if [ "$CODE" -ne 0 ]; then
             echo "=== LAST 60 LINES OF LOG ==="
             tail -n 60 buildozer.log
-            echo "=== ERRORS ==="
-            grep -E -i "error|exception|failed|not found|command failed|no such file" buildozer.log | tail -n 40 || true
           fi
           exit $CODE
 
