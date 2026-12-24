@@ -7,7 +7,7 @@ on:
 
 jobs:
   build:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-22.04
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -15,24 +15,35 @@ jobs:
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
-          python-version: "3.11"
+          python-version: "3.10"
 
       - name: Install system dependencies
         run: |
           sudo apt-get update
           sudo apt-get install -y \
             git zip unzip curl openjdk-17-jdk \
-            autoconf automake autotools-dev libtool pkg-config \
-            zlib1g-dev libncurses5-dev libncursesw5-dev libtinfo6 \
+            automake autotools-dev libtool pkg-config m4 perl \
+            zlib1g-dev libncurses5-dev libncursesw5-dev libtinfo5 \
             cmake libffi-dev libssl-dev python3-setuptools python3-pip lld
           python -m pip install --upgrade pip wheel cython==0.29.36
           python -m pip install --upgrade buildozer
 
-      - name: Cache Buildozer v20
+      - name: Install legacy autoconf 2.69
+        run: |
+          curl -fsSL https://ftp.gnu.org/gnu/autoconf/autoconf-2.69.tar.gz -o /tmp/autoconf-2.69.tar.gz
+          tar -xzf /tmp/autoconf-2.69.tar.gz -C /tmp
+          cd /tmp/autoconf-2.69
+          ./configure --prefix=/usr/local
+          make -j$(nproc)
+          sudo make install
+          echo "/usr/local/bin" >> $GITHUB_PATH
+          /usr/local/bin/autoconf --version | head -n 1
+
+      - name: Cache Buildozer v22 (legacy stack)
         uses: actions/cache@v4
         with:
           path: ~/.buildozer
-          key: buildozer-wait-miracle-clean-v20-${{ hashFiles('buildozer.spec') }}
+          key: buildozer-wait-miracle-u22-ac269-v22-${{ hashFiles('buildozer.spec') }}
 
       - name: Seed local vendor packages
         run: |
@@ -87,9 +98,10 @@ jobs:
           ANDROID_ACCEPT_SDK_LICENSE: "1"
         run: |
           set +e
+          autoconf --version | head -n 1
           CODE=1
-          for attempt in 1 2 3 4 5; do
-            echo "=== Build attempt $attempt/5 ==="
+          for attempt in 1 2 3; do
+            echo "=== Build attempt $attempt/3 ==="
             buildozer --verbose android debug 2>&1 | tee buildozer.log
             CODE=${PIPESTATUS[0]}
             if [ "$CODE" -eq 0 ]; then
