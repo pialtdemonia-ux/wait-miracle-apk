@@ -33,7 +33,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: /home/runner/android-sdk
-          key: android-sdk-33-v25-${{ hashFiles('.github/workflows/build.yml', 'buildozer.spec') }}
+          key: android-sdk-33-v26-${{ hashFiles('.github/workflows/build.yml', 'buildozer.spec') }}
 
       - name: Install Android SDK
         if: steps.cache-sdk.outputs.cache-hit != 'true'
@@ -48,8 +48,12 @@ jobs:
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$ANDROID_HOME" --licenses >/dev/null
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$ANDROID_HOME" "platform-tools" "platforms;android-33" "build-tools;33.0.2" "ndk;25.2.9519653"
 
-      - name: Verify SDK tools
+      - name: Link sdkmanager and verify SDK tools
         run: |
+          set -e
+          mkdir -p "$ANDROID_HOME/tools/bin" "$ANDROID_HOME/cmdline-tools/bin"
+          ln -sf "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "$ANDROID_HOME/tools/bin/sdkmanager"
+          ln -sf "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "$ANDROID_HOME/cmdline-tools/bin/sdkmanager"
           ls -la "$ANDROID_HOME/build-tools/33.0.2"
           which aidl || find "$ANDROID_HOME" -name aidl -type f
 
@@ -64,11 +68,15 @@ jobs:
           path: |
             ~/.buildozer
             .buildozer
-          key: buildozer-p4a-v25-${{ hashFiles('buildozer.spec', '.github/workflows/build.yml') }}
+          key: buildozer-p4a-v26-${{ hashFiles('buildozer.spec', '.github/workflows/build.yml') }}
 
       - name: Build APK
         run: |
-          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/build-tools/33.0.2:$PATH"
+          set -e
+          export ANDROID_HOME="/home/runner/android-sdk"
+          export ANDROID_SDK_ROOT="/home/runner/android-sdk"
+          export ANDROID_NDK_HOME="/home/runner/android-sdk/ndk/25.2.9519653"
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/cmdline-tools/bin:$ANDROID_HOME/tools/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/build-tools/33.0.2:$PATH"
           buildozer -v android debug
 
       - name: Upload APK
