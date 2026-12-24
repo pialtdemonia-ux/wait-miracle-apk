@@ -27,15 +27,16 @@ jobs:
           python -m pip install --upgrade pip wheel cython==0.29.36
           python -m pip install --upgrade git+https://github.com/kivy/buildozer.git
 
-      - name: Cache Buildozer v11
+      - name: Cache Buildozer v12
         uses: actions/cache@v4
         with:
           path: ~/.buildozer
-          key: buildozer-wait-miracle-fix-v11-${{ hashFiles('buildozer.spec') }}
+          key: buildozer-wait-miracle-fix-v12-${{ hashFiles('buildozer.spec') }}
 
       - name: Set up Android SDK command-line tools
         run: |
           SDK_ROOT="$HOME/.buildozer/android/platform/android-sdk"
+          rm -rf "$SDK_ROOT/tools"
           mkdir -p "$SDK_ROOT/cmdline-tools"
           if [ ! -x "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" ]; then
             curl -fsSL "https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip" -o /tmp/cmdtools.zip
@@ -46,14 +47,6 @@ jobs:
           yes | "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$SDK_ROOT" --licenses >/dev/null || true
           yes | "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$SDK_ROOT" \
             "platform-tools" "platforms;android-33" "build-tools;33.0.2"
-
-      - name: Prepare SDK tools symlink
-        run: |
-          SDK_ROOT="$HOME/.buildozer/android/platform/android-sdk"
-          mkdir -p "$SDK_ROOT/tools"
-          rm -rf "$SDK_ROOT/tools/bin"
-          ln -s "$SDK_ROOT/cmdline-tools/latest/bin" "$SDK_ROOT/tools/bin"
-          ls -la "$SDK_ROOT/tools/bin/sdkmanager"
 
       - name: Build Android debug APK
         env:
