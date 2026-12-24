@@ -1,20 +1,27 @@
-name: Build Android APK
+name: Build Android APK (Buildozer)
 
 on:
   workflow_dispatch:
   push:
     branches: [ main ]
 
+permissions:
+  contents: read
+
 jobs:
   build:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-22.04
+    timeout-minutes: 90
+
     env:
-      ANDROID_HOME: /home/runner/android-sdk
-      ANDROID_SDK_ROOT: /home/runner/android-sdk
-      ANDROID_NDK_HOME: /home/runner/android-sdk/ndk/25.2.9519653
+      ANDROID_HOME: /opt/android-sdk
+      ANDROID_SDK_ROOT: /opt/android-sdk
+      ANDROID_NDK_HOME: /opt/android-sdk/ndk/25.2.9519653
+      JAVA_HOME: /usr/lib/jvm/java-17-openjdk-amd64
+      PATH: /usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/opt/android-sdk/cmdline-tools/latest/bin:/opt/android-sdk/platform-tools
 
     steps:
-      - name: Checkout
+      - name: Checkout repo
         uses: actions/checkout@v4
 
       - name: Set up Python
@@ -24,84 +31,57 @@ jobs:
 
       - name: Install system dependencies
         run: |
-          set -e
           sudo apt-get update
-          sudo apt-get install -y \
-            git zip unzip openjdk-17-jdk autoconf automake libtool libtool-bin pkg-config \
-            zlib1g-dev libncurses5-dev libncursesw5-dev cmake libffi-dev libssl-dev \
-            patch curl libtinfo6 \
-            libsdl2-dev libsdl2-image-dev libsdl2-mixer-dev libsdl2-ttf-dev \
-            libfreetype6-dev libportmidi-dev libswscale-dev libavformat-dev libavcodec-dev
+          sudo apt-get install -y --no-install-recommends \
+            git zip unzip openjdk-17-jdk autoconf libtool pkg-config \
+            zlib1g-dev libncurses5-dev libncursesw5-dev libtinfo5 \
+            cmake libffi-dev libssl-dev ant ccache \
+            python3-pip python3-setuptools python3-virtualenv
 
-      - name: Cache Android SDK
-        id: cache-sdk
-        uses: actions/cache@v4
-        with:
-          path: /home/runner/android-sdk
-          key: android-sdk-33-v29-${{ hashFiles('.github/workflows/build.yml', 'buildozer.spec') }}
-
-      - name: Install Android SDK
-        if: steps.cache-sdk.outputs.cache-hit != 'true'
-        run: |
-          set -e
-          mkdir -p "$ANDROID_HOME/cmdline-tools"
-          rm -rf "$ANDROID_HOME/cmdline-tools/latest" "$ANDROID_HOME/cmdline-tools/cmdline-tools"
-          curl -fSL --retry 3 --retry-delay 2 "https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip" -o /tmp/cmdline-tools.zip
-          unzip -tq /tmp/cmdline-tools.zip >/dev/null
-          unzip -q /tmp/cmdline-tools.zip -d "$ANDROID_HOME/cmdline-tools"
-          mv "$ANDROID_HOME/cmdline-tools/cmdline-tools" "$ANDROID_HOME/cmdline-tools/latest"
-          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$ANDROID_HOME" --licenses >/dev/null
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$ANDROID_HOME" "platform-tools" "platforms;android-33" "build-tools;33.0.2" "ndk;25.2.9519653"
-
-      - name: Link sdkmanager and verify SDK tools
-        run: |
-          set -e
-          mkdir -p "$ANDROID_HOME/tools/bin" "$ANDROID_HOME/cmdline-tools/bin"
-          ln -sf "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "$ANDROID_HOME/tools/bin/sdkmanager"
-          ln -sf "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "$ANDROID_HOME/cmdline-tools/bin/sdkmanager"
-          ls -la "$ANDROID_HOME/build-tools/33.0.2"
-          which aidl || find "$ANDROID_HOME" -name aidl -type f
-
-      - name: Install Buildozer and Cython
-        run: |
-          python -m pip install --upgrade pip
-          pip install --no-cache-dir buildozer==1.6.0 cython==0.29.37 setuptools
-
-      - name: Cache Buildozer
+      - name: Cache pip, buildozer, and android sdk
         uses: actions/cache@v4
         with:
           path: |
-            ~/.buildozer
+            ~/.cache/pip
             .buildozer
-          key: buildozer-p4a-v29-${{ hashFiles('buildozer.spec', '.github/workflows/build.yml') }}
+            /opt/android-sdk
+          key: buildozer-v1-${{ runner.os }}-py311-${{ hashFiles('buildozer.spec', 'requirements.txt') }}
+          restore-keys: |
+            buildozer-v1-${{ runner.os }}-py311-
 
-      - name: Enable verbose loglevel in buildozer.spec
+      - name: Install Buildozer and Cython
         run: |
-          python3 -c '
-          from pathlib import Path
-          import re
-          p = Path("buildozer.spec")
-          text = p.read_text(encoding="utf-8")
-          if "loglevel" in text:
-              text = re.sub(r"(?m)^#?\s*loglevel\s*=.*$", "loglevel = 2", text)
-          else:
-              text += "\nloglevel = 2\n"
-          p.write_text(text, encoding="utf-8")
-          '
+          python -m pip install --upgrade pip wheel setuptools
+          pip install --upgrade buildozer cython==0.29.36 virtualenv
+
+      - name: Prepare Android SDK & NDK (if not cached)
+        run: |
+          if [ ! -d "/opt/android-sdk/cmdline-tools/latest" ]; then
+            sudo mkdir -p /opt/android-sdk/cmdline-tools
+            curl -fsSL https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip -o /tmp/cmdtools.zip
+            unzip -q /tmp/cmdtools.zip -d /tmp/cmdtools
+            sudo mv /tmp/cmdtools/cmdline-tools /opt/android-sdk/cmdline-tools/latest
+            rm -rf /tmp/cmdtools /tmp/cmdtools.zip
+          fi
+          yes | sudo /opt/android-sdk/cmdline-tools/latest/bin/sdkmanager --sdk_root=/opt/android-sdk --licenses >/dev/null
+          sudo /opt/android-sdk/cmdline-tools/latest/bin/sdkmanager --sdk_root=/opt/android-sdk \
+            "platform-tools" \
+            "platforms;android-33" \
+            "build-tools;33.0.2" \
+            "ndk;25.2.9519653"
+
+      - name: Fix permissions on SDK/cache
+        run: |
+          sudo chown -R "$USER":"$USER" /opt/android-sdk .buildozer || true
 
       - name: Build APK
         run: |
-          set -e
-          export ANDROID_HOME="/home/runner/android-sdk"
-          export ANDROID_SDK_ROOT="/home/runner/android-sdk"
-          export ANDROID_NDK_HOME="/home/runner/android-sdk/ndk/25.2.9519653"
-          export ACLOCAL_PATH="/usr/share/aclocal"
-          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/cmdline-tools/bin:$ANDROID_HOME/tools/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/build-tools/33.0.2:$PATH"
+          export GRADLE_OPTS="-Dorg.gradle.daemon=false -Xmx4g"
           buildozer -v android debug
 
-      - name: Upload APK
+      - name: Upload APK artifact
         uses: actions/upload-artifact@v4
-        if: success()
         with:
           name: app-debug-apk
           path: bin/*.apk
+          if-no-files-found: error
