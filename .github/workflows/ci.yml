@@ -3,111 +3,48 @@ name: Build APK
 on:
   workflow_dispatch:
   push:
-    branches:
-      - main
-
-permissions:
-  contents: read
+    branches: [ main ]
 
 jobs:
   build:
-    runs-on: ubuntu-22.04
-    timeout-minutes: 90
+    runs-on: ubuntu-latest
 
     env:
       ANDROID_HOME: /opt/android-sdk
       ANDROID_SDK_ROOT: /opt/android-sdk
-      ANDROID_NDK_HOME: /opt/android-sdk/ndk/25.2.9519653
-      JAVA_HOME: /usr/lib/jvm/java-17-openjdk-amd64
-      GRADLE_OPTS: -Dorg.gradle.daemon=false -Xmx4g
 
     steps:
-      - name: Checkout
+      - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Setup Python
+      - name: Set up Python
         uses: actions/setup-python@v5
         with:
-          python-version: "3.11"
+          python-version: '3.11'
 
-      - name: Install system packages
-        run: |
-          set -e
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends \
-            git zip unzip curl openjdk-17-jdk autoconf libtool pkg-config \
-            zlib1g-dev libncurses5-dev libncursesw5-dev libtinfo5 \
-            cmake libffi-dev libssl-dev ant ccache \
-            python3-pip python3-setuptools python3-virtualenv
-
-      - name: Force Java 17
-        run: |
-          set -e
-          sudo update-java-alternatives -s java-1.17.0-openjdk-amd64 || true
-          echo "/usr/lib/jvm/java-17-openjdk-amd64/bin" >> "$GITHUB_PATH"
-          /usr/lib/jvm/java-17-openjdk-amd64/bin/java -version
-
-      - name: Cache SDK and Buildozer
+      - name: Cache Buildozer and Android SDK
         uses: actions/cache@v4
         with:
           path: |
-            ~/.cache/pip
-            .buildozer
+            ~/.buildozer
             /opt/android-sdk
-          key: apk-build-v1111-${{ runner.os }}-py311-${{ hashFiles('buildozer.spec') }}
+          key: buildozer-android-v1111-${{ hashFiles('buildozer.spec') }}
           restore-keys: |
-            apk-build-v3-${{ runner.os }}-py311-
+            buildozer-android-v1111-
 
-      - name: Install Buildozer
+      - name: Install system dependencies
         run: |
-          set -e
-          python -m pip install --upgrade pip wheel setuptools
-          pip install --upgrade buildozer cython==0.29.36 virtualenv
+          sudo apt-get update
+          sudo apt-get install -y \
+            git zip unzip openjdk-17-jdk python3-pip autoconf libtool pkg-config \
+            zlib1g-dev libncurses5-dev libncursesw5-dev libtinfo5 cmake libffi-dev libssl-dev
 
-      - name: Install Android SDK and NDK
+      - name: Install Buildozer and Cython
         run: |
-          set -e
-          JAVA_BIN=/usr/lib/jvm/java-17-openjdk-amd64/bin
-          SDKMANAGER=/opt/android-sdk/cmdline-tools/latest/bin/sdkmanager
+          pip install --upgrade pip
+          pip install --user --upgrade buildozer cython==0.29.36 virtualenv
 
-          if [ ! -x "$SDKMANAGER" ]; then
-            sudo mkdir -p /opt/android-sdk/cmdline-tools
-            curl -fsSL https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip -o /tmp/cmdtools.zip
-            unzip -q /tmp/cmdtools.zip -d /tmp/cmdtools
-            sudo rm -rf /opt/android-sdk/cmdline-tools/latest
-            sudo mv /tmp/cmdtools/cmdline-tools /opt/android-sdk/cmdline-tools/latest
-            rm -rf /tmp/cmdtools /tmp/cmdtools.zip
-          fi
-
-          yes | sudo env JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64 PATH="$JAVA_BIN:$PATH" \
-            "$SDKMANAGER" --sdk_root=/opt/android-sdk --licenses >/dev/null
-
-          sudo env JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64 PATH="$JAVA_BIN:$PATH" \
-            "$SDKMANAGER" --sdk_root=/opt/android-sdk \
-            "platform-tools" \
-            "platforms;android-33" \
-            "build-tools;33.0.2" \
-            "ndk;25.2.9519653"
-
-      - name: Link SDK and NDK into .buildozer
+      - name: Build Android APK
         run: |
-          set -e
-          sudo chown -R "$USER":"$USER" /opt/android-sdk .buildozer 2>/dev/null || true
-          mkdir -p .buildozer/android/platform
-          rm -rf .buildozer/android/platform/android-sdk
-          ln -s /opt/android-sdk .buildozer/android/platform/android-sdk
-          mkdir -p .buildozer/android/platform/android-ndk-r25b
-          ln -sfn /opt/android-sdk/ndk/25.2.9519653 .buildozer/android/platform/android-ndk-r25b
-
-      - name: Build debug APK
-        run: |
-          set -e
-          export PATH="/usr/lib/jvm/java-17-openjdk-amd64/bin:/opt/android-sdk/cmdline-tools/latest/bin:/opt/android-sdk/platform-tools:$PATH"
-          buildozer -v android debug
-
-      - name: Upload APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: debug-apk
-          path: bin/*.apk
-          if-no-files-found: error
+          export PATH="$HOME/.local/bin:/opt/android-sdk/build-tools/33.0.2:/opt/android-sdk/platform-tools:$PATH"
+          buildozer android debug
