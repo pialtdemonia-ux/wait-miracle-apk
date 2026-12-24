@@ -54,7 +54,7 @@ jobs:
             ~/.cache/pip
             .buildozer
             /opt/android-sdk
-          key: apk-build-v3-${{ runner.os }}-py311-${{ hashFiles('buildozer.spec') }}
+          key: apk-build-v1111-${{ runner.os }}-py311-${{ hashFiles('buildozer.spec') }}
           restore-keys: |
             apk-build-v3-${{ runner.os }}-py311-
 
