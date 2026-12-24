@@ -39,9 +39,9 @@ jobs:
           path: |
             ~/.buildozer
             .buildozer
-          key: buildozer-aidl-fix-v8-${{ hashFiles('buildozer.spec', 'p4a_hooks/patch_libffi.py') }}
+          key: buildozer-git-fix-v10-${{ hashFiles('buildozer.spec', 'p4a_hooks/patch_libffi.py') }}
 
       - name: Build APK
         env:
-          PATH: /home/runner/.buildozer/android/platform/android-sdk/platform-tools:/home/runner/.buildozer/android/platform/android-sdk/build-tools/33.0.2:${PATH}
+          PATH: /usr/bin:/home/runner/.buildozer/android/platform/android-sdk/platform-tools:/home/runner/.buildozer/android/platform/android-sdk/build-tools/33.0.2:${PATH}
         run: buildozer android debug
